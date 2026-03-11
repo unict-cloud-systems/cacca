@@ -1,0 +1,33 @@
+services:
+  api:
+    build: api
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+
+  room-monitor:
+    build: frontend
+    ports:
+      - "3000:3000"
+    environment:
+      MODE: room
+      ROOM: default
+      API_URL: http://localhost:8000
+    depends_on:
+      - api
+
+  building-list:
+    build: frontend
+    ports:
+      - "3001:3000"
+    environment:
+      MODE: building
+      API_URL: http://localhost:8000
+    depends_on:
+      - api
+
+  redis:
+    image: redis:alpine
+    restart: always
+    # Note: No ports are exposed for Redis, as it's only accessed internally by the API service.
