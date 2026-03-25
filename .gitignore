@@ -1,0 +1,6 @@
+terraform/terraform.tfstate
+terraform/terraform.tfstate.backup
+terraform/.terraform.lock.hcl
+terraform/.terraform/providers/registry.opentofu.org/hashicorp/null/3.2.4/linux_amd64.lock
+.gitignore
+terraform/.terraform/providers/registry.opentofu.org/larstobi/multipass/1.4.3/linux_amd64.lock

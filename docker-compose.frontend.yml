@@ -1,37 +1,55 @@
 services:
   api:
-    build: api
+    image: tapunict/cacca-api:latest
     ports:
       - "8000:8000"
+    networks:
+      - cacca_net
     depends_on:
       - redis
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: 1
+        delay: 5s
+      restart_policy:
+        condition: on-failure
 
   room-monitor:
-    build: frontend
+    image: tapunict/cacca-frontend:latest
     ports:
       - "3000:3000"
     environment:
       MODE: room
       ROOM: aula1
-      API_URL: http://localhost:8000
+      API_URL: http://${MANAGER_IP}:8000
+    networks:
+      - cacca_net
     depends_on:
       - api
 
   building-list:
-    build: frontend
+    image: tapunict/cacca-frontend:latest
     ports:
       - "3001:3000"
     environment:
       MODE: building
-      API_URL: http://localhost:8000
+      API_URL: http://${MANAGER_IP}:8000
+    networks:
+      - cacca_net
     depends_on:
       - api
 
   redis:
     image: redis:alpine
-    restart: always
     volumes:
       - redis_data:/data
+    networks:
+      - cacca_net
 
 volumes:
   redis_data:
+
+networks:
+  cacca_net:
+    driver: overlay

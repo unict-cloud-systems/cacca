@@ -1,0 +1,9 @@
+#cloud-config
+# Installs Docker at first boot and adds the default 'ubuntu' user to the docker group.
+packages:
+  - docker.io
+
+runcmd:
+  - usermod -aG docker ubuntu
+  - systemctl enable docker
+  - systemctl start docker

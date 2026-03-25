@@ -47,6 +47,12 @@ This project consists of four fundamental blocks, executed and orchestrated via 
 │   ├── vite.config.js
 │   └── Dockerfile                 # multi-stage: Vite build → Node runtime
 ├── nginx/                         # optional Nginx config (scale-up scenario)
+├── terraform/                     # OpenTofu config for Multipass Swarm cluster
+│   ├── main.tf                    #   Multipass provider + VM resources
+│   ├── variables.tf               #   image, CPUs, RAM, worker count
+│   ├── swarm.tf                   #   null_resource provisioners for Swarm init/join
+│   ├── outputs.tf                 #   handy commands printed after apply
+│   └── cloud-init.yaml            #   installs Docker at first boot
 ├── docker-compose.yml             # base stack (api + redis)
 ├── docker-compose.persistent.yml  # base stack with Redis AOF persistence
 ├── docker-compose.frontend.yml    # full stack (api + redis + both frontends)
@@ -141,3 +147,81 @@ Reset all counters before a clean test run:
 | `ROOM` | `default` | Room name to monitor (only used when `MODE=room`) |
 | `API_URL` | `http://localhost:8000` | Base URL of the API as seen from the **browser** |
 | `PORT` | `3000` | Port the Express server listens on |
+
+---
+
+## 🏗️ Deploy on a Docker Swarm with Terraform
+
+The `terraform/` directory contains a fully automated OpenTofu configuration that:
+
+1. Provisions a **manager** VM and N **worker** VMs via Multipass
+2. Installs Docker on each (via `cloud-init.yaml`)
+3. Bootstraps a Docker Swarm (init on manager, join on workers)
+
+### Prerequisites
+
+- [OpenTofu](https://opentofu.org/docs/intro/install/) (`tofu`) or Terraform
+- [Multipass](https://multipass.run/) installed and running
+
+### Deploy the cluster
+
+```bash
+cd cacca/terraform
+
+# Download the Multipass provider plugin
+tofu init
+
+# Preview what will be created
+tofu plan
+
+# Create VMs + bootstrap Swarm (takes ~3–5 min)
+tofu apply -auto-approve
+
+# Verify
+multipass list
+multipass exec manager -- docker node ls
+```
+
+### Deploy the CACCA stack
+
+```bash
+# Get the manager's IP
+MANAGER_IP=$(multipass info manager | grep IPv4 | awk '{print $2}')
+
+# Transfer the compose file
+multipass transfer docker-compose.frontend.yml manager:docker-compose.frontend.yml
+
+# Deploy
+multipass exec manager -- \
+  sh -c "MANAGER_IP=$MANAGER_IP docker stack deploy --detach -c docker-compose.frontend.yml cacca"
+
+# Check services
+multipass exec manager -- docker stack services cacca
+```
+
+| Service | URL | Description |
+|---|---|---|
+| API | `http://<MANAGER_IP>:8000` | FastAPI backend |
+| Room Monitor | `http://<MANAGER_IP>:3000` | Single-room live counter |
+| Building Overview | `http://<MANAGER_IP>:3001` | All-rooms overview |
+
+### Tear down
+
+```bash
+# Remove the stack
+multipass exec manager -- docker stack rm cacca
+
+# Destroy all VMs
+tofu destroy -auto-approve
+```
+
+### Terraform layout
+
+```
+terraform/
+├── main.tf           ← Multipass provider + VM resources
+├── variables.tf      ← image, CPUs, RAM, worker count
+├── swarm.tf          ← null_resource provisioners for Swarm init/join
+├── outputs.tf        ← handy commands printed after apply
+└── cloud-init.yaml   ← installs Docker at first boot
+```
